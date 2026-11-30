@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0 – 2026-11-30
+
+- `myfox help --online` shows the detailed help with examples in the terminal, from the wiki: in Russian on a Russian system, else in English. With a command (`myfox help --online profile`), the page about it
+- `myfox help <command>` shows the command's flags
+
 ## 1.7.7 – 2026-11-27
 
 - Reinstalling no longer needs Firefox closed by hand: tick «Close Firefox for the reinstall and start it again afterwards», or run `myfox reinstall --restart`. Firefox stays open while the new copy downloads and comes back with its windows and tabs
