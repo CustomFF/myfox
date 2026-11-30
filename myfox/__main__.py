@@ -217,6 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     # rewrite the files it renders (refresh.sync_from_new_core).
     if argv == [refresh.SYNC_COMMAND]:
         refresh.sync_shortcut(state)
+        refresh.adopt_restart(state)
         return 0
     # What the completion scripts ask on every Tab.
     if argv and argv[0] == completion.COMMAND:

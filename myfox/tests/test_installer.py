@@ -69,6 +69,7 @@ class InstallTests(IsolatedStateCase):
         self.assertEqual(state.get("tweaks_version"), "158.0")
         self.assertEqual(state.get("themes_version"), "themes-1")
         self.assertEqual(state.get("core_version"), myfox.__version__)
+        self.assertEqual(state.get("restart_pending"), [])
         # What the summary shows.
         self.assertEqual((answers.profile_dir, answers.firefox_version), (str(self.profile_dir), "152.0"))
 

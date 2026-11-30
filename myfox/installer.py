@@ -263,6 +263,7 @@ def _install(answers: Answers, progress: Progress, undo: _Undo) -> None:
         ("ddblm_version", ddblm_version), ("doh", answers.doh),
         ("completions", [str(p) for p in completions]),
         ("desktop_shortcut", str(shortcut) if shortcut else None),
+        ("restart_pending", []),  # refresh.RESTART_PENDING
     ):
         state.set(key, value)
     state.save()

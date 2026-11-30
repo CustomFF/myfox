@@ -631,6 +631,16 @@ class SyncCliTests(IsolatedStateCase):
             self.assertEqual(_run(["_sync"]), (0, ""))
         sync.assert_called_once()
 
+    def test_a_restart_an_older_core_did_not_record_is_adopted_once(self):
+        state = State()
+        state.set("install_dir", "/opt/ff")
+        state.save()
+        with mock.patch("myfox.refresh.sync_shortcut"):
+            for ids in ["1:10"], ["2:20"]:
+                with mock.patch("myfox.firefox.running_ids", return_value=ids):
+                    _run(["_sync"])
+        self.assertEqual(State().get("restart_pending"), ["1:10"])
+
 
 class CommandCliTests(IsolatedStateCase):
     def test_json_when_not_installed_is_still_json(self):

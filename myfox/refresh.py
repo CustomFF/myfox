@@ -152,6 +152,14 @@ def remember_restart(state: State) -> None:
     state.set(RESTART_PENDING, firefox.running_ids(Path(install_dir)) if install_dir else [])
 
 
+def adopt_restart(state: State) -> None:
+    """Run by a core just installed: one up to 1.8.0 records nothing, and may
+    have updated the tweaks along with it. Whatever Firefox runs counts."""
+    if state.get("install_dir") and state.get(RESTART_PENDING) is None:
+        remember_restart(state)
+        state.save()
+
+
 def restart_pending(state: State) -> bool:
     """Whether a Firefox that an earlier update needed restarted still runs."""
     install_dir, recorded = state.get("install_dir"), state.get(RESTART_PENDING)
