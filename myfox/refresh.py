@@ -54,6 +54,7 @@ class TrackState:
     latest: str | None
     release: object = None  # the track's release (tweaks.Release, core.Release, ...)
     changes: list[str] = field(default_factory=list)  # what's new, from the changelog
+    restart: bool = True  # Firefox reads it when it starts
 
     @property
     def label(self) -> str:
@@ -99,10 +100,13 @@ class RefreshPlan:
             current = state.get(track.key)
             if track.key == "ddblm_version":
                 current = apply.installed_ddblm(sources.myfox_dirs(state), current)
-            t = TrackState(track, current, latest, release)
+            t = TrackState(track, current, latest, release, restart=track.key != "core_version")
             if t.has_update and getattr(release, "changelog_url", None):
                 try:
-                    t.changes = changelog.changes_since(release.changelog_url, t.current)
+                    entries = changelog.entries_since(release.changelog_url, t.current)
+                    t.changes = changelog.lines(entries)
+                    if track.key == "tweaks_version" and not force:
+                        t.restart = changelog.needs_restart(entries)
                 except OSError:
                     pass  # no "what's new" is no reason not to update
             tracks.append(t)
@@ -138,11 +142,10 @@ CHANGELOG_URL = "about:myfox#changelog"
 
 
 def restart_offer(plan: RefreshPlan, state: State) -> Callable[[], None] | None:
-    """Everything but the core takes effect when Firefox starts: if this
-    install's Firefox is running with tweaks that can restart it, how to
-    do that."""
+    """If the update takes effect when Firefox starts, and this install's is
+    running with tweaks that can restart it, how to do that."""
     install_dir = state.get("install_dir")
-    if not install_dir or not any(t.track.key != "core_version" for t in plan.todo):
+    if not install_dir or not any(t.restart for t in plan.todo):
         return None
     running = state.get("tweaks_version")
     if changelog.is_newer(RESTART_SINCE_TWEAKS, running) or not firefox.running_pids(Path(install_dir)):
@@ -205,15 +208,18 @@ def apply_updates(plan: RefreshPlan, progress: Progress) -> None:
 
 
 def sync_shortcut(state: State) -> None:
-    """Rewrites the wrapper, the entry and the completion scripts where they
+    """Rewrites the launcher, the wrapper, the entry and the completion scripts where they
     differ from what the installed MyFox would write, and tidies the
     profile list while our Firefox is closed; a failure is no reason to
     fail the run."""
     install_dir = state.get("install_dir")
-    if paths.WINDOWS and launcher.launcher_path().is_file():
-        # Its myfox.cmd and myfoxw.pyw are written, not linked: a new core's go in.
+    if launcher.launcher_path().is_file():
         try:
-            launcher.install_self()
+            if paths.WINDOWS:
+                # Its myfox.cmd and myfoxw.pyw are written, not linked: a new core's go in.
+                launcher.install_self()
+            else:
+                launcher.write_launcher()
         except OSError:
             pass
     if install_dir and Path(install_dir).is_dir():
@@ -305,7 +311,7 @@ def run_json(state: State, force: bool = False, update: Updater = apply_updates)
     (all with force), then one line on stdout: {"ok": true, "updated":
     [{"track", "from", "to"}], "restart": …} or {"error": …}. Firefox is
     left running: "restart" says it has to restart to take the update
-    (everything but the core is read when it starts)."""
+    (it reads all but the core, and tweaks that say so, when it starts)."""
     try:
         sync_shortcut(state)
         plan = RefreshPlan.check(state, force)
@@ -318,7 +324,7 @@ def run_json(state: State, force: bool = False, update: Updater = apply_updates)
         return 1
     updated = [{"track": JSON_NAMES[t.track.key], "from": t.track.display(t.current) if t.current else None,
                 "to": t.track.display(t.latest)} for t in plan.todo]
-    restart = any(t.track.key != "core_version" for t in plan.todo)
+    restart = any(t.restart for t in plan.todo)
     print(json.dumps({"ok": True, "updated": updated, "restart": restart}, ensure_ascii=False))
     return 0
 

@@ -11,6 +11,7 @@ user's PATH instead of a link.
 from __future__ import annotations
 
 import os
+import shlex
 import shutil
 import sys
 from pathlib import Path
@@ -49,12 +50,7 @@ def install_self() -> Path:
     launcher.parent.mkdir(parents=True, exist_ok=True)
     if paths.WINDOWS:
         return _install_cmd(launcher)
-    launcher.write_text(
-        "#!/bin/sh\n"
-        f'PYTHONPATH="{share}${{PYTHONPATH:+:$PYTHONPATH}}" exec python3 -m myfox "$@"\n',
-        encoding="utf-8",
-    )
-    launcher.chmod(0o755)
+    write_launcher()
 
     link = link_path()
     link.parent.mkdir(parents=True, exist_ok=True)
@@ -64,20 +60,41 @@ def install_self() -> Path:
     return launcher
 
 
+# Not `python3 -m myfox`: that looks in the current directory first, and a
+# myfox/ (or a json.py) there would run instead.
+_RUN = ("import sys; sys.path[:] = [sys.argv.pop(1)] + [p for p in sys.path if p]; "
+        'import runpy; runpy.run_module("myfox", run_name="__main__", alter_sys=True)')
+
+
+def write_launcher() -> None:
+    """Linux: bin/myfox, where it differs from what it should be."""
+    launcher = launcher_path()
+    text = f"#!/bin/sh\nexec python3 -c {shlex.quote(_RUN)} {shlex.quote(str(share_dir()))} \"$@\"\n"
+    if launcher.is_file() and launcher.read_text(encoding="utf-8", errors="replace") == text:
+        return
+    # Swapped in whole: a shell may be about to read the old one.
+    new = launcher.with_name(f".{launcher.name}.new")
+    new.write_text(text, encoding="utf-8")
+    new.chmod(0o755)
+    new.replace(launcher)
+
+
 def _install_cmd(launcher: Path) -> Path:
     # Relative to itself; the Python MyFox installed, or (a run from a
     # checkout) the one running this.
     python = python_dir() / "python.exe"
     exe = r'"%~dp0..\python\python.exe"' if python.is_file() else f'"{sys.executable}"'
-    # Text mode makes the \n the \r\n cmd wants.
+    # Text mode makes the \n the \r\n cmd wants. A refresh rewrites this while
+    # cmd is running it, and cmd then reads on from where it was: past the
+    # end, as long as this never gets longer than an older version's.
     launcher.write_text(
         "@echo off\n"
-        'set "PYTHONPATH=%~dp0..;%PYTHONPATH%"\n'
         # UTF-8 mode: what goes into a pipe (--json) isn't the ANSI code page's.
-        f"{exe} -X utf8 -m myfox %*\n",
+        # Not -m, which looks for myfox in the current directory first.
+        f'{exe} -X utf8 "%~dp0myfoxw.pyw" %*\n',
         encoding="utf-8",
     )
-    # For pythonw (no console window): the Start menu's GUI shortcuts.
+    # Also for pythonw (no console window): the Start menu's GUI shortcuts.
     gui_launcher(launcher).write_text(
         "import os, runpy, sys\n"
         "# UTF-8 into pipes (about:myfox reads --json): the ANSI code page otherwise.\n"

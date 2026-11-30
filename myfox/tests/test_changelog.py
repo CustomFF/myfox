@@ -50,6 +50,11 @@ class ChangesSinceTests(unittest.TestCase):
     def test_unknown_installed_version_shows_everything(self):
         self.assertEqual(self._since(None), ["C", "B1", "B2", "A"])
 
+    def test_a_restart_unless_every_version_does_without(self):
+        self.assertFalse(changelog.needs_restart([{"restart": False}, {"restart": False}]))
+        for entries in ([], [{}], [{"restart": False}, {}], [{"restart": None}], [{"restart": 0}], [{"restart": True}]):
+            self.assertTrue(changelog.needs_restart(entries), entries)
+
     def test_malformed_changelog_is_an_error(self):
         with self.assertRaises(OSError):
             self._since("158.0", body={"nope": []})

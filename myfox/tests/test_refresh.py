@@ -18,8 +18,8 @@ from .test_form_tui import _drive
 
 
 def _latest(tweaks="151.3", core="core-5", changes=("Rounded popup menus",), themes="themes-20261001000000",
-            ddblm="ddblm-20261001000000"):
-    return {"tweaks": tweaks, "core": core, "changes": list(changes), "themes": themes, "ddblm": ddblm}
+            ddblm="ddblm-20261001000000", entry=None):
+    return {"entry": entry or {}, "tweaks": tweaks, "core": core, "changes": list(changes), "themes": themes, "ddblm": ddblm}
 
 
 @contextlib.contextmanager
@@ -41,7 +41,7 @@ def _releases(latest):
          mock.patch("myfox.tweaks.latest_release", return_value=release), \
          mock.patch("myfox.addons.latest_themes_release", return_value=themes_release), \
          mock.patch("myfox.apply.latest_ddblm_release", return_value=ddblm_release), \
-         mock.patch("myfox.changelog.changes_since", return_value=latest["changes"]):
+         mock.patch("myfox.changelog.entries_since", return_value=[{"changes": latest["changes"], **latest["entry"]}]):
         yield
 
 
@@ -317,6 +317,20 @@ class RestartTests(IsolatedStateCase):
 
     def test_not_offered_when_running_tweaks_predate_the_handler(self):
         self.assertIsNone(self._offer(since="151.3", current="151.2", tweaks="151.4")[1])
+
+    def test_not_offered_for_tweaks_that_need_none(self):
+        self.assertIsNone(self._offer(entry={"restart": False})[1])
+        self.assertIsNone(self._offer(entry={"restart": False}, core="core-6")[1])
+        self.assertIsNotNone(self._offer(entry={"restart": False}, ddblm="ddblm-20261015123456")[1])
+
+    def test_forced_tweaks_are_offered_one(self):
+        with _releases(_latest(entry={"restart": False})):
+            plan = refresh.RefreshPlan.check(_state(), force=True)
+        self.assertTrue(next(t for t in plan.todo if t.track.key == "tweaks_version").restart)
+
+    def test_a_core_changelog_has_no_say(self):
+        plan, restart = self._offer(tweaks="151.2", core="core-6", entry={"restart": True})
+        self.assertIsNone(restart)
 
     def test_not_offered_for_a_core_only_update(self):
         self.assertIsNone(self._offer(tweaks="151.2", core="core-6")[1])

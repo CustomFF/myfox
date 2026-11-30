@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 import myfox
-from myfox import desktop, launcher
+from myfox import __version__, desktop, launcher
 
 from ._helpers import WINDOWS, only_linux
 
@@ -176,7 +176,28 @@ class LauncherTests(unittest.TestCase):
         self.assertTrue((share / "myfox" / "launcher.py").is_file())
         self.assertFalse((share / "myfox" / "tests").exists())
         self.assertEqual(Path(os.readlink(launcher.link_path())), path)
-        self.assertIn(f'PYTHONPATH="{share}', path.read_text(encoding="utf-8"))
+        self.assertIn(str(share), path.read_text(encoding="utf-8"))
+
+    def test_the_command_never_runs_what_lies_in_the_current_directory(self):
+        path = launcher.install_self()
+        here = self.root / "here"
+        (here / "myfox").mkdir(parents=True)
+        for name in ("json.py", "runpy.py", "myfox/__init__.py", "myfox/__main__.py"):
+            (here / name).write_text('raise SystemExit("hijacked")')
+        done = subprocess.run([str(path), "--version"], cwd=here, capture_output=True, text=True)
+        self.assertEqual((done.stdout.strip(), done.returncode), (f"MyFox {__version__}", 0))
+
+    def test_an_older_launcher_is_rewritten_and_a_current_one_left(self):
+        path = launcher.install_self()
+        text = path.read_text(encoding="utf-8")
+        path.write_text("#!/bin/sh\nexec python3 -m myfox\n", encoding="utf-8")
+        launcher.write_launcher()
+        self.assertEqual(path.read_text(encoding="utf-8"), text)
+        self.assertTrue(os.access(path, os.X_OK))
+        self.assertEqual([p.name for p in path.parent.iterdir()], ["myfox"])
+        before = path.stat().st_mtime_ns
+        launcher.write_launcher()
+        self.assertEqual(path.stat().st_mtime_ns, before)
 
     def test_reinstalling_itself_leaves_the_browser_alone(self):
         browser = launcher.share_dir() / "firefox" / "firefox"

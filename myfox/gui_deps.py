@@ -145,7 +145,8 @@ PROBE_TIMEOUT = 10
 def window_works(env_extra: dict | None = None) -> bool:
     env = dict(os.environ, PYTHONPATH=os.pathsep.join(p for p in sys.path if p), **(env_extra or {}))
     try:
-        result = subprocess.run([sys.executable, "-c", _PROBE], env=env, timeout=PROBE_TIMEOUT,
+        # -c looks in the current directory first.
+        result = subprocess.run([sys.executable, "-c", _PROBE], env=env, cwd=paths.myfox_root(), timeout=PROBE_TIMEOUT,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except (subprocess.SubprocessError, OSError):
         return False

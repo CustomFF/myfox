@@ -45,7 +45,7 @@ bootstrap.py    MyFox уже стоит → аргументы уходят в �
                 «уже установлен» и вопрос «проверить обновления?» (без терминала – команда)
                 не стоит → ядро последнего core-* во временный каталог (+ dearpygui для --gui)
                 и `python3 -m myfox.wizard` оттуда
-myfox           ~/.local/bin/myfox → ~/.local/share/myfox/bin/myfox (sh: python3 -m myfox)
+myfox           ~/.local/bin/myfox → ~/.local/share/myfox/bin/myfox (sh: python3 -c с runpy – не -m, который сначала ищет в текущем каталоге; `write_launcher`, переписывает и refresh)
 ```
 
 Подкоманды `myfox` (`__main__.py`): `browser [аргументы Firefox]` (exec обёртки
@@ -230,7 +230,8 @@ MyFox-Setup.exe). Тарбол Firefox качает `net.download`: чтение
 `refresh --json` (для `about:myfox`, фича `update` в `myfox.json`): без вопросов и диалога обновляет то
 же, что `refresh` (с `--force` – всё), Firefox не трогает и печатает одну строку:
 `{"ok": true, "updated": [{"track": "tweaks|themes|bookmarklets|core", "from", "to"}], "restart": …}`
-(`restart` – обновилось что-то кроме ядра, это Firefox читает при запуске; перезапускает страница) или
+(`restart` – обновилось то, что Firefox читает при запуске: всё, кроме ядра и твиков, у которых у каждой
+версии новее установленной в `changelog.json` стоит `"restart": false`; перезапускает страница) или
 `{"error": …}` с кодом 1.
 
 `refresh --check [--json]` (фича `update-check`): только проверка, ничего не ставит. Пишет найденное в
@@ -253,7 +254,8 @@ MyFox-Setup.exe). Тарбол Firefox качает `net.download`: чтение
 перерисует что может, по шаблонам нового ядра. Ядра до 1.1.20 нового процесса не запускают, поэтому
 при переходе с них новое появляется только со следующим `refresh`.
 
-Твики Firefox читает только при старте. Если обновляется что-то кроме ядра, а Firefox этой установки запущен
+Твики Firefox читает только при старте (кроме версий с `"restart": false`, см. выше). Если обновляется
+то, что требует перезапуска (`TrackState.restart`), а Firefox этой установки запущен
 с твиками, умеющими перезапуск (`RESTART_SINCE_TWEAKS`), в диалоге галочка «Перезапустить Firefox»
 (включена; с `-y` – перезапуск). После обновления MyFox отвязанно запускает
 `firefox-myfox --myfox-restart`: remoting передаёт флаг запущенному Firefox, обработчик из твиков
@@ -417,8 +419,8 @@ PATH, корневые сертификаты – через ctypes), `winshell.
   `core\` и есть Firefox. Запуск – `firefox.exe` напрямую (обёртка не нужна: отдельную иконку на
   панели задач и remoting Firefox на Windows разводит по пути установки). Самообновление – в каталоге
   установки, он пользователю доступен на запись.
-- **Команда `myfox`**: `bin\myfox.cmd` (запускает `python\python.exe -m myfox` с `PYTHONPATH` на
-  каталог MyFox), `bin\` добавляется в PATH пользователя (`HKCU\Environment`, с рассылкой
+- **Команда `myfox`**: `bin\myfox.cmd` (запускает `bin\myfoxw.pyw` под `python\python.exe`; файл не должен становиться
+  длиннее прежнего: refresh переписывает его, пока cmd его выполняет), `bin\` добавляется в PATH пользователя (`HKCU\Environment`, с рассылкой
   `WM_SETTINGCHANGE`). Для окон без консоли – `bin\myfoxw.pyw` под `pythonw.exe`.
 - **Ярлыки** (`desktop.write_entry` → `winshell.write`): папка MyFox в меню «Пуск» (Firefox, «Приватный
   просмотр Firefox», «Обновить MyFox» – `pythonw … --gui`, без GUI – консоль) и запись в
