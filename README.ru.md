@@ -92,6 +92,7 @@ myfox reinstall     повторно скачать Firefox; профиль не
 myfox command on    запускать этот Firefox командой firefox (в Windows – и через Win+R)
 myfox completion    скрипт автодополнения (для bash и fish ставится при установке)
 myfox help          список всех команд
+myfox help --online подробная справка с примерами, из вики
 ```
 
 ## Удаление

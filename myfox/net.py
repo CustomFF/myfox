@@ -69,12 +69,12 @@ def transient(exc: BaseException) -> bool:
                             http.client.IncompleteRead))
 
 
-def urlopen(req: urllib.request.Request | str):
+def urlopen(req: urllib.request.Request | str, delays: tuple[int, ...] | None = None):
     """urllib.request.urlopen with MyFox's timeout, tried again after a
-    transient failure."""
+    transient failure (after each of `delays`, default RETRY_DELAYS)."""
     if isinstance(req, str):
         req = request(req)
-    for delay in RETRY_DELAYS + (None,):
+    for delay in (RETRY_DELAYS if delays is None else delays) + (None,):
         try:
             return urllib.request.urlopen(req, timeout=TIMEOUT)
         except Exception as exc:

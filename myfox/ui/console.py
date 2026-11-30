@@ -115,6 +115,19 @@ def raw_off() -> None:
     _saved = None
 
 
+def enable_colors() -> bool:
+    """Whether escape sequences are drawn; Windows has to be told."""
+    if not WINDOWS:
+        return True
+    k32 = _kernel32()
+    stdout = k32.GetStdHandle(_STD_OUTPUT_HANDLE)
+    try:
+        mode = _get_mode(k32, stdout)
+    except OSError:
+        return False
+    return bool(k32.SetConsoleMode(stdout, mode | _ENABLE_PROCESSED_OUTPUT | _ENABLE_VIRTUAL_TERMINAL_PROCESSING))
+
+
 def size() -> tuple[int, int]:
     """(columns, rows)."""
     try:

@@ -12,7 +12,8 @@ import os
 import sys
 from pathlib import Path
 
-from . import __version__, command, completion, i18n, paths, profile_commands, refresh, reinstall, task, tweaks_commands, uninstall
+from . import __version__, command, completion, i18n, online_help, paths, profile_commands, refresh, reinstall, task, \
+    tweaks_commands, uninstall
 from .state import State
 
 LOGO = Path(__file__).resolve().parent / "ui" / "assets" / "logo.txt"
@@ -113,7 +114,9 @@ def build_parser() -> argparse.ArgumentParser:
                                        description=i18n.t("cmd_completion"), epilog=i18n.t("completion_setup"),
                                        formatter_class=argparse.RawDescriptionHelpFormatter)
     completion_parser.add_argument("shell", choices=completion.SHELLS)
-    sub.add_parser("help", parents=[common], help=i18n.t("cmd_help"))
+    help_parser = sub.add_parser("help", parents=[common], help=i18n.t("cmd_help"))
+    help_parser.add_argument("topic", nargs="?", choices=online_help.NAMES)
+    help_parser.add_argument("--online", action="store_true", help=i18n.t("cmd_help_online"))
     return parser
 
 
@@ -191,6 +194,7 @@ def print_top_help(parser: argparse.ArgumentParser) -> None:
     print(f"  myfox tweaks use <latest|N|N.M>   {i18n.t('cmd_tweaks_use')}")
     print(f"  myfox completion bash|zsh|fish    {i18n.t('cmd_completion')}")
     print(f"  myfox help                        {i18n.t('cmd_help')}")
+    print(f"  myfox help --online [command]     {i18n.t('cmd_help_online')}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -235,6 +239,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     noninteractive = getattr(args, "noninteractive", False)
 
+    if args.command == "help" and args.online:
+        code = online_help.run(args.topic or "")
+        if code:
+            print_top_help(parser)
+        return code
+    # browser's flags are Firefox's own.
+    if args.command == "help" and args.topic not in (None, "browser"):
+        parser.parse_args([args.topic, "--help"])
     if args.command in (None, "help"):
         print_top_help(parser)
         return 0

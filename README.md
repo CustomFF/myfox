@@ -91,6 +91,7 @@ myfox reinstall     download Firefox again; the profile is kept
 myfox command on    make the firefox command start this Firefox (on Windows also Win+R)
 myfox completion    the shell completion script (bash and fish get it on install)
 myfox help          the list of all commands
+myfox help --online the detailed help with examples, from the wiki
 ```
 
 ## Uninstalling

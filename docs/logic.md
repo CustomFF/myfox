@@ -50,9 +50,20 @@ myfox           ~/.local/bin/myfox → ~/.local/share/myfox/bin/myfox (sh: pytho
 
 Подкоманды `myfox` (`__main__.py`): `browser [аргументы Firefox]` (exec обёртки
 `<install>/firefox-myfox`), `refresh [--force]`, `reinstall [--beta] [--restart]`, `uninstall [--remove-profile] [--no-restore-sync]`,
-`command [on|off]`, `profile …`, `tweaks [versions|use …]` (ниже), `completion bash|zsh|fish`, `help`,
+`command [on|off]`, `profile …`, `tweaks [versions|use …]` (ниже), `completion bash|zsh|fish`, `help [--online] [команда]`,
 `--version`. Общие флаги: `-y` (без вопросов), `--gui` (окно). Подкоманды `install` нет:
 первая установка – только из `bootstrap.py`.
+
+Справка: `help` – краткая, из строк программы; `help <команда>` – флаги команды (argparse);
+`help --online [команда]` (`online_help.py`) – страница вики: сырой Markdown с
+`raw.githubusercontent.com/wiki/CustomFF/myfox/`, русская при русском языке интерфейса, иначе английская.
+Команда → страница и заголовок – таблица `TOPICS`; переименованный в вики заголовок – показывается вся
+страница, переименованную страницу надо поправить в таблице. Рисует `markdown.py`: ширина окна (не шире
+100; в трубу – 80), цвета только в терминале (`NO_COLOR`, `TERM=dumb` – без них), управляющие символы из
+скачанного вырезаются, ссылка на страницу вики становится командой `myfox help --online …`. Длиннее экрана –
+`$PAGER` или `less`, без них и на Windows – свой вывод по экрану (клавиши через `ui/console.py`). Параллельно
+спрашивается последняя версия MyFox: если она новее, сверху строка, для какой версии справка. Вики
+недоступна – сообщение, краткая справка, код 1.
 
 Автодополнение (`completion.py`): MyFox сам кладёт скрипты туда, где оболочки ищут их сами –
 bash: `$XDG_DATA_HOME/bash-completion/completions/myfox` (или `BASH_COMPLETION_USER_DIR`), fish:
