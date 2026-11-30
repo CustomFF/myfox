@@ -31,6 +31,7 @@ _kernel32.OpenProcess.restype = wintypes.HANDLE
 _kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
 _kernel32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
                                                  ctypes.POINTER(wintypes.DWORD)]
+_kernel32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
 _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 
 
@@ -67,6 +68,21 @@ def processes() -> list[tuple[int, Path]]:
     finally:
         _kernel32.CloseHandle(snap)
     return found
+
+
+def start_time(pid: int) -> int | None:
+    """When the process started (a FILETIME), None if it can't be asked."""
+    handle = _kernel32.OpenProcess(_PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    if not handle:
+        return None
+    try:
+        created, exited, kernel, user = (wintypes.FILETIME() for _ in range(4))
+        if not _kernel32.GetProcessTimes(handle, ctypes.byref(created), ctypes.byref(exited),
+                                         ctypes.byref(kernel), ctypes.byref(user)):
+            return None
+        return created.dwHighDateTime << 32 | created.dwLowDateTime
+    finally:
+        _kernel32.CloseHandle(handle)
 
 
 def is_locked(path: Path) -> bool:

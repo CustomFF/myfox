@@ -270,6 +270,31 @@ def running_pids(install_dir: Path) -> list[int]:
     return pids
 
 
+def running_ids(install_dir: Path) -> list[str]:
+    """running_pids, each with the time it started ("<pid>:<start>"): a pid
+    alone is given out again, after a reboot above all. A process that has
+    just exited is left out."""
+    ids = []
+    for pid in running_pids(install_dir):
+        started = _start_time(pid)
+        if started is not None:
+            ids.append(f"{pid}:{started}")
+    return ids
+
+
+def _start_time(pid: int) -> int | None:
+    if os.name == "nt":
+        from . import winapi
+
+        return winapi.start_time(pid)
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
+        # Field 22; the 2nd, the name in parentheses, may hold spaces.
+        return int(stat.rpartition(")")[2].split()[19])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
 def executable(install_dir: Path) -> Path:
     """What starts this install's Firefox: its wrapper (see
     desktop.write_wrapper); on Windows firefox.exe itself, which needs none."""

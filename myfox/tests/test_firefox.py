@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -250,6 +251,17 @@ class QuitTests(unittest.TestCase):
              mock.patch("myfox.firefox._launch") as launch, mock.patch("myfox.firefox.time.sleep"):
             self.assertTrue(firefox.quit_and_wait(Path("/ff")))
         launch.assert_called_once_with(Path("/ff"), "--myfox-quit")
+
+    def test_a_process_is_told_by_its_pid_and_start_time(self):
+        mine = os.getpid()
+        with mock.patch("myfox.firefox.running_pids", return_value=[mine]):
+            first, second = firefox.running_ids(Path("/ff")), firefox.running_ids(Path("/ff"))
+        self.assertEqual(first, second)
+        self.assertRegex(first[0], rf"^{mine}:[1-9][0-9]*$")
+
+    def test_a_process_just_gone_is_left_out(self):
+        with mock.patch("myfox.firefox.running_pids", return_value=[2 ** 30]):
+            self.assertEqual(firefox.running_ids(Path("/ff")), [])
 
     def test_nothing_to_quit(self):
         with mock.patch("myfox.firefox.running_pids", return_value=[]), mock.patch("myfox.firefox._launch") as launch:

@@ -5,7 +5,7 @@ import json
 from contextlib import redirect_stdout
 from unittest import mock
 
-from myfox import i18n, tweaks, tweaks_commands
+from myfox import i18n, refresh, tweaks, tweaks_commands
 from myfox.state import State
 
 from ._helpers import IsolatedStateCase
@@ -52,6 +52,11 @@ class TweaksCommandTests(IsolatedStateCase):
         reapply.assert_called_once()
         state = State()
         self.assertEqual((state.get("tweaks_version"), state.get(tweaks.PIN)), ("160.12", "160.12"))
+
+    def test_a_restart_put_off_is_remembered(self):
+        with mock.patch("myfox.firefox.running_ids", return_value=["1:10"]):
+            self._use("160")
+            self.assertTrue(refresh.restart_pending(State()))
 
     def test_latest_installs_the_newest_and_unpins(self):
         self._use("159.10")

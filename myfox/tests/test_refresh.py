@@ -221,6 +221,13 @@ class JsonTests(IsolatedStateCase):
         rc, answer = self._run(_latest(tweaks="151.2"))
         self.assertEqual((rc, answer, self.updated), (0, {"ok": True, "updated": [], "restart": False}, []))
 
+    def test_a_restart_put_off_is_still_due(self):
+        with mock.patch("myfox.refresh.restart_pending", return_value=True):
+            _rc, answer = self._run(_latest(tweaks="151.2", core="core-6"))
+            self.assertTrue(answer["restart"])
+            _rc, answer = self._run(_latest(tweaks="151.2"))
+            self.assertFalse(answer["restart"])
+
     def test_a_core_update_alone_needs_no_restart(self):
         _rc, answer = self._run(_latest(tweaks="151.2", core="core-6"))
         self.assertFalse(answer["restart"])
@@ -345,6 +352,54 @@ class RestartTests(IsolatedStateCase):
         task.run(lambda message, fraction: None)
         self.assertEqual(calls, ["update", "restart", "update"])
         self.assertFalse(task.closes())
+
+
+class RestartPendingTests(IsolatedStateCase):
+    """A restart put off is due while a Firefox from before the update runs."""
+
+    def _apply(self, ids, entry=None):
+        with _releases(_latest(entry=entry)):
+            plan = refresh.RefreshPlan.check(State())
+        with mock.patch("myfox.tweaks.install", return_value="151.3"), mock.patch("myfox.apply.reapply_tweaks"), \
+             mock.patch("myfox.firefox.running_ids", return_value=ids):
+            refresh.apply_updates(plan, lambda message, fraction: None)
+
+    def setUp(self):
+        super().setUp()
+        state = _state()
+        state.set("install_dir", "/opt/ff")
+        state.save()
+
+    def _pending(self, ids):
+        with mock.patch("myfox.firefox.running_ids", return_value=ids):
+            return refresh.restart_pending(State())
+
+    def test_until_those_processes_are_gone(self):
+        self.assertFalse(self._pending(["1:10"]))
+        self._apply(["1:10", "2:11"])
+        self.assertTrue(self._pending(["2:11", "3:12"]))
+        self.assertFalse(self._pending(["1:99", "3:12"]))  # the pid, given out again
+        self.assertFalse(self._pending([]))
+
+    def test_an_update_that_needs_none_leaves_it_as_it_was(self):
+        self._apply(["1:10"], entry={"restart": False})
+        self.assertFalse(self._pending(["1:10"]))
+        state = State()
+        state.set(refresh.RESTART_PENDING, ["1:10"])
+        state.set("tweaks_version", "151.2")
+        state.save()
+        self._apply(["1:10"], entry={"restart": False})
+        self.assertTrue(self._pending(["1:10"]))
+
+    def test_the_next_update_offers_it(self):
+        self._apply(["1:10"])
+        with _releases(_latest(core="core-6")):
+            plan = refresh.RefreshPlan.check(State())
+        for ids, offered in (["1:10"], True), (["5:50"], False):
+            with mock.patch("myfox.firefox.running_ids", return_value=ids), \
+                 mock.patch("myfox.firefox.running_pids", return_value=[1]), \
+                 mock.patch.object(refresh, "RESTART_SINCE_TWEAKS", "151.2"):
+                self.assertEqual(refresh.restart_offer(plan, State()) is not None, offered)
 
 
 class ChangelogOpenerTests(IsolatedStateCase):

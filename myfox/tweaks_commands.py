@@ -157,6 +157,7 @@ def build(state: State, release: tweaks.Release, pin: str | None, wanted: str,
         apply.reapply_tweaks(install_dir, sources.myfox_dirs(live), live)
         live.set("tweaks_version", installed)
         live.set(tweaks.PIN, pin)
+        refresh.remember_restart(live)
         live.save()
         refresh.forget_updates(live, [refresh.JSON_NAMES["tweaks_version"]])
         progress(i18n.t("progress_refresh_done"), 1.0)

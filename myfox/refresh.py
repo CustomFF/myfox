@@ -141,11 +141,29 @@ CHANGELOG_SINCE_TWEAKS = "159.3"
 CHANGELOG_URL = "about:myfox#changelog"
 
 
-def restart_offer(plan: RefreshPlan, state: State) -> Callable[[], None] | None:
-    """If the update takes effect when Firefox starts, and this install's is
-    running with tweaks that can restart it, how to do that."""
+# State key: this install's Firefox processes (firefox.running_ids) that were
+# running when something they read only at start was updated.
+RESTART_PENDING = "restart_pending"
+
+
+def remember_restart(state: State) -> None:
+    """Such an update was just applied: until they're gone, a restart is due."""
     install_dir = state.get("install_dir")
-    if not install_dir or not any(t.restart for t in plan.todo):
+    state.set(RESTART_PENDING, firefox.running_ids(Path(install_dir)) if install_dir else [])
+
+
+def restart_pending(state: State) -> bool:
+    """Whether a Firefox that an earlier update needed restarted still runs."""
+    install_dir, recorded = state.get("install_dir"), state.get(RESTART_PENDING)
+    return bool(install_dir and recorded and set(recorded) & set(firefox.running_ids(Path(install_dir))))
+
+
+def restart_offer(plan: RefreshPlan, state: State) -> Callable[[], None] | None:
+    """If the update (or an earlier one, the restart put off) takes effect
+    when Firefox starts, and this install's is running with tweaks that can
+    restart it, how to do that."""
+    install_dir = state.get("install_dir")
+    if not install_dir or not (any(t.restart for t in plan.todo) or restart_pending(state)):
         return None
     running = state.get("tweaks_version")
     if changelog.is_newer(RESTART_SINCE_TWEAKS, running) or not firefox.running_pids(Path(install_dir)):
@@ -174,6 +192,8 @@ def apply_updates(plan: RefreshPlan, progress: Progress) -> None:
     for i, t in enumerate(todo):
         base, share = i / len(todo), 1 / len(todo)
         tag = t.track.display(t.latest or t.current)
+        # Recorded with the track's version, once its files are in place.
+        due = remember_restart if t.restart else lambda state: None
         if t.track.key == "themes_version":
             progress(i18n.t("progress_refresh_themes_download", tag), base)
             # Forced: downloaded again even if it's the recorded release.
@@ -181,6 +201,7 @@ def apply_updates(plan: RefreshPlan, progress: Progress) -> None:
             for profile_dir in profile_dirs:
                 installed, _missing = addons.fetch_themes(profile_dir, tag=t.release.tag, current=current)
             state.set("themes_version", installed)
+            due(state)
             state.save()
         elif t.track.key == "ddblm_version":
             progress(i18n.t("progress_refresh_bookmarklets_download", tag), base)
@@ -189,6 +210,7 @@ def apply_updates(plan: RefreshPlan, progress: Progress) -> None:
                 installed = apply.apply_bookmarklets(profile_dir, release=t.release, current=current,
                                                      force=plan.force)
             state.set("ddblm_version", installed)
+            due(state)
             state.save()
         elif t.track.key == "tweaks_version":
             progress(i18n.t("progress_refresh_tweaks_download", tag), base)
@@ -196,6 +218,7 @@ def apply_updates(plan: RefreshPlan, progress: Progress) -> None:
             progress(i18n.t("progress_refresh_tweaks_apply"), base + share / 2)
             apply.reapply_tweaks(Path(install_dir), profile_dirs, state)
             state.set("tweaks_version", installed)
+            due(state)
             state.save()
         else:
             progress(i18n.t("progress_refresh_core_download", tag), base)
@@ -311,7 +334,8 @@ def run_json(state: State, force: bool = False, update: Updater = apply_updates)
     (all with force), then one line on stdout: {"ok": true, "updated":
     [{"track", "from", "to"}], "restart": …} or {"error": …}. Firefox is
     left running: "restart" says it has to restart to take the update
-    (it reads all but the core, and tweaks that say so, when it starts)."""
+    (it reads all but the core, and tweaks that say so, when it starts), or
+    an earlier one it hasn't been restarted for."""
     try:
         sync_shortcut(state)
         plan = RefreshPlan.check(state, force)
@@ -324,7 +348,7 @@ def run_json(state: State, force: bool = False, update: Updater = apply_updates)
         return 1
     updated = [{"track": JSON_NAMES[t.track.key], "from": t.track.display(t.current) if t.current else None,
                 "to": t.track.display(t.latest)} for t in plan.todo]
-    restart = any(t.restart for t in plan.todo)
+    restart = any(t.restart for t in plan.todo) or (plan.needed and restart_pending(state))
     print(json.dumps({"ok": True, "updated": updated, "restart": restart}, ensure_ascii=False))
     return 0
 
