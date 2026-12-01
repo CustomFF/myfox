@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.1 – 2026-12-01
+
+- Updating offers to restart Firefox only when something needs it: not for MyFox alone, nor for tweaks that apply without a restart. A restart put off is remembered and offered again with the next update
+- The tweaks' folders are replaced only once the new ones are complete: if that fails (on Windows, a file in use), the old ones stay whole
+- Running `myfox` in a folder that has a `myfox` folder of its own no longer runs the code from there
+
 ## 1.8.0 – 2026-11-30
 
 - `myfox help --online` shows the detailed help with examples in the terminal, from the wiki: in Russian on a Russian system, else in English. With a command (`myfox help --online profile`), the page about it
