@@ -48,6 +48,35 @@ class ApplyAutoconfigTests(_TweaksCase):
             apply.apply_autoconfig(install_dir)
             self.assertFalse(stray.exists())
 
+    def test_a_module_dir_that_cannot_be_replaced_stays_whole(self):
+        rename = Path.rename
+        for busy in "myfox", "new":  # the old one in the way, the new one not going in
+            with self.subTest(busy), tempfile.TemporaryDirectory() as d:
+                install_dir = Path(d)
+                apply.apply_autoconfig(install_dir)
+                (install_dir / "myfox.cfg").write_text("old", encoding="utf-8")
+                module = install_dir / "myfox" / "00-common.js"
+                module.write_text("old", encoding="utf-8")
+
+                def refuse(path, target):
+                    if path.name == busy:
+                        raise PermissionError("busy")
+                    return rename(path, target)
+
+                with mock.patch("myfox.apply.time.sleep"), mock.patch.object(Path, "rename", refuse), \
+                     self.assertRaises(OSError):
+                    apply.apply_autoconfig(install_dir)
+                self.assertEqual(module.read_text(encoding="utf-8"), "old")
+                self.assertEqual((install_dir / "myfox.cfg").read_text(encoding="utf-8"), "old")
+                self.assertEqual(list(install_dir.glob(".myfox-swap-*")), [])
+
+    def test_leftovers_of_an_earlier_replacement_go(self):
+        with tempfile.TemporaryDirectory() as d:
+            install_dir = Path(d)
+            (install_dir / ".myfox-swap-x" / "old").mkdir(parents=True)
+            apply.apply_autoconfig(install_dir)
+            self.assertEqual(list(install_dir.glob(".myfox-swap-*")), [])
+
     def test_also_applies_to_a_staged_firefox_update(self):
         with tempfile.TemporaryDirectory() as d:
             install_dir = Path(d)

@@ -8,6 +8,8 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import tempfile
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -31,13 +33,54 @@ def apply_autoconfig(install_dir: Path) -> None:
         _copy_autoconfig(staged)
 
 
+# Next to what is replaced, so on the same filesystem.
+_SWAP_PREFIX = ".myfox-swap-"
+
+
+def _rename(src: Path, dest: Path) -> None:
+    """On Windows, files just written may be held for a moment (an antivirus
+    reading them): tried again a few times."""
+    for delay in (0.1, 0.3, 0.6, 1.0) if os.name == "nt" else ():
+        try:
+            src.rename(dest)
+            return
+        except PermissionError:
+            time.sleep(delay)
+    src.rename(dest)
+
+
+def _replace_dir(src: Path, dest: Path) -> None:
+    """Puts a copy of src in place of dest once it is complete. OSError
+    leaves dest as it was (Windows won't rename a directory with a file
+    open in it)."""
+    tmp = Path(tempfile.mkdtemp(dir=dest.parent, prefix=_SWAP_PREFIX))
+    new, old = tmp / "new", tmp / "old"
+    try:
+        shutil.copytree(src, new)
+        replaced = os.path.lexists(dest)
+        if replaced:
+            _rename(dest, old)
+        try:
+            _rename(new, dest)
+        except OSError:
+            if replaced:
+                _rename(old, dest)
+            raise
+    finally:
+        # Earlier leftovers too. Not while the old copy, if it couldn't be
+        # put back, is the only one.
+        if os.path.lexists(dest) or not os.path.lexists(old):
+            for left in dest.parent.glob(f"{_SWAP_PREFIX}*"):
+                shutil.rmtree(left, ignore_errors=True)
+
+
 def _copy_autoconfig(install_dir: Path) -> None:
     src = paths.autoconfig_dir()
+    # First: it's what may fail, and the rest would then belong to other modules.
+    _replace_dir(src / "myfox", install_dir / "myfox")
     (install_dir / "defaults" / "pref").mkdir(parents=True, exist_ok=True)
     shutil.copy2(src / "autoconfig.js", install_dir / "defaults" / "pref" / "autoconfig.js")
     shutil.copy2(src / "myfox.cfg", install_dir / "myfox.cfg")
-    shutil.rmtree(install_dir / "myfox", ignore_errors=True)
-    shutil.copytree(src / "myfox", install_dir / "myfox")
     # Older installs had firefox.cfg; autoconfig.js no longer points at it.
     (install_dir / "firefox.cfg").unlink(missing_ok=True)
 
@@ -84,8 +127,7 @@ def apply_chrome(profile_dir: Path) -> bool:
     for name in set(_chrome_dirs_applied(c_dir)) - set(shipped):
         shutil.rmtree(c_dir / name, ignore_errors=True)
     for name in shipped:
-        shutil.rmtree(c_dir / name, ignore_errors=True)
-        shutil.copytree(src / name, c_dir / name)
+        _replace_dir(src / name, c_dir / name)
     (c_dir / CHROME_DIRS_FILE).write_text("".join(f"{name}\n" for name in shipped), encoding="utf-8")
     shutil.copy2(src / "userChrome.css", c_dir / "userChrome.css")
 
