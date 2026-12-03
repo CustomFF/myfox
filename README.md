@@ -2,6 +2,8 @@
 
 # MyFox
 
+A layer over Firefox that deeply reworks its interface and settings.
+
 MyFox is a toolkit for installing and maintaining the official Firefox with
 [MyFox tweaks](https://github.com/CustomFF/myfox-tweaks).
 

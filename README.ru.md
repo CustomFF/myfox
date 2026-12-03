@@ -2,6 +2,8 @@
 
 # MyFox
 
+Надстройка над Firefox, глубоко перерабатывающая его интерфейс и настройки.
+
 MyFox – инструментарий для установки и сопровождения официального Firefox с
 [MyFox tweaks](https://github.com/CustomFF/myfox-tweaks).
 
