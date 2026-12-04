@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.2 – 2026-12-04
+
+- Updating the bookmarklets brings their code too, so that the tweaks can bring the bookmarklets on your bookmarks toolbar up to date
+
 ## 1.8.1 – 2026-12-01
 
 - Updating offers to restart Firefox only when something needs it: not for MyFox alone, nor for tweaks that apply without a restart. A restart put off is remembered and offered again with the next update
