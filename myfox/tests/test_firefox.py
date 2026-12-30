@@ -21,6 +21,14 @@ class DetectArchTests(unittest.TestCase):
         with mock.patch("platform.machine", return_value="aarch64"):
             self.assertEqual(firefox.detect_arch(), "arm64")
 
+    def test_windows_amd64_is_amd64(self):
+        with mock.patch("platform.machine", return_value="AMD64"):
+            self.assertEqual(firefox.detect_arch(), "amd64")
+
+    def test_windows_arm64_is_arm64(self):
+        with mock.patch("platform.machine", return_value="ARM64"):
+            self.assertEqual(firefox.detect_arch(), "arm64")
+
     def test_unknown_machine_is_unsupported(self):
         with mock.patch("platform.machine", return_value="i686"):
             self.assertIsNone(firefox.detect_arch())

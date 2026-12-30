@@ -36,8 +36,8 @@ class InstallDirError(ValueError):
 
 def detect_arch() -> str | None:
     """amd64 | arm64 | None (unsupported – 32-bit and exotic arches)."""
-    machine = platform.machine()
-    if machine in ("x86_64", "AMD64"):
+    machine = platform.machine().lower()
+    if machine in ("x86_64", "amd64"):
         return "amd64"
     if machine in ("aarch64", "arm64"):
         return "arm64"
