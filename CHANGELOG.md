@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.3 – 2026-12-30
+
+- Windows on ARM64: installing no longer reports an unsupported architecture; the ARM64 Firefox is installed and run
+
 ## 1.8.2 – 2026-12-04
 
 - Updating the bookmarklets brings their code too, so that the tweaks can bring the bookmarklets on your bookmarks toolbar up to date
